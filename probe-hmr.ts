@@ -1,6 +1,10 @@
 /**
- * Soft-HMR probe: start Vite, load page, edit App.vue label, assert DOM updates
- * without full reload (and without blanking).
+ * Soft-HMR probe: start Vite, warm the page (so optimizeDeps settles), edit
+ * App.vue, assert DOM updates without full reload / blanking.
+ *
+ * Usage:
+ *   bun ./probe-hmr.ts           # stock
+ *   bun ./probe-hmr.ts --dual    # custom vue alias
  */
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
@@ -13,24 +17,31 @@ const appVue = join(root, "src/App.vue");
 const url = "http://127.0.0.1:5188/";
 const reproMode = process.argv.includes("--dual") ? "dual" : process.env.REPRO_MODE || "stock";
 
-// Warm dep cache from the other mode can mask dual-graph HMR failures.
-rmSync(join(root, "node_modules/.vite"), { recursive: true, force: true });
+// Only dual clears dep cache: a stock-warmed `.vite` can mask dual-graph HMR failure.
+if (reproMode === "dual") {
+  rmSync(join(root, "node_modules/.vite"), { recursive: true, force: true });
+}
 
 const original = readFileSync(appVue, "utf8");
+writeFileSync(appVue, original);
+
+const viteLog: string[] = [];
 const vite = spawn("bun", ["x", "vite", "--host", "127.0.0.1", "--port", "5188"], {
   cwd: root,
   stdio: ["ignore", "pipe", "pipe"],
   env: { ...process.env, REPRO_MODE: reproMode },
 });
 
-function waitForReady(ms = 20000): Promise<void> {
+function waitForReady(ms = 30000): Promise<void> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error("vite start timeout")), ms);
     const onData = (buf: Buffer) => {
       const s = buf.toString();
+      viteLog.push(s);
       if (/Local:\s+http/i.test(s) || /ready in/i.test(s)) {
         clearTimeout(t);
         vite.stdout?.off("data", onData);
+        vite.stderr?.off("data", onData);
         resolve();
       }
     };
@@ -42,26 +53,26 @@ function waitForReady(ms = 20000): Promise<void> {
 const result: Record<string, unknown> = { ok: false, reproMode };
 try {
   await waitForReady();
-  await new Promise((r) => setTimeout(r, 500));
+  await new Promise((r) => setTimeout(r, 300));
 
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const pageErrors: string[] = [];
   page.on("pageerror", (err) => pageErrors.push(String(err)));
 
-  await page.goto(url, { waitUntil: "networkidle", timeout: 15000 }).catch((e) => {
-    result.gotoError = String(e);
-  });
-  const before = await page
-    .locator("[data-testid=label]")
-    .textContent({ timeout: 5000 })
-    .catch(() => null);
+  // Cold `.vite`: first load triggers optimizeDeps (may full-reload). Warm twice.
+  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
+  await page.waitForSelector("[data-testid=label]", { timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 1500));
+  await page.goto(url, { waitUntil: "networkidle", timeout: 20000 });
+  await page.waitForSelector("[data-testid=label]", { timeout: 10000 });
+
+  const before = await page.locator("[data-testid=label]").textContent();
   result.before = before;
   result.pageErrorsEarly = [...pageErrors];
-  result.bodyEarly = (await page.locator("body").innerText().catch(() => "")).trim().slice(0, 300);
+  result.bodyEarly = (await page.locator("body").innerText()).trim().slice(0, 300);
 
-  if (!before) {
-    result.ok = false;
+  if (!before?.includes("hmr-marker-v1")) {
     result.mountFailed = true;
     await browser.close();
     throw new Error("mount failed before HMR edit");
@@ -70,11 +81,13 @@ try {
   const stamped = original.replace("hmr-marker-v1", "hmr-marker-v2");
   writeFileSync(appVue, stamped);
 
-  await page.waitForFunction(
-    () => document.querySelector("[data-testid=label]")?.textContent?.includes("hmr-marker-v2"),
-    null,
-    { timeout: 8000 },
-  ).catch(() => null);
+  await page
+    .waitForFunction(
+      () => document.querySelector("[data-testid=label]")?.textContent?.includes("hmr-marker-v2"),
+      null,
+      { timeout: 12000 },
+    )
+    .catch(() => null);
 
   const after = await page.locator("[data-testid=label]").textContent();
   const body = (await page.locator("body").innerText()).trim();
@@ -88,6 +101,7 @@ try {
   await browser.close();
 } catch (err) {
   result.error = String(err);
+  result.viteLogTail = viteLog.join("").slice(-1500);
 } finally {
   writeFileSync(appVue, original);
   vite.kill("SIGTERM");

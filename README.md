@@ -16,7 +16,9 @@ bun run probe:hmr          # stock → soft HMR updates DOM
 bun run probe:hmr:dual     # custom `vue` alias → soft HMR does not update
 ```
 
-Each probe clears `node_modules/.vite` first (a warm cache from `stock` can mask the dual failure).
+Each `probe:hmr:dual` run clears `node_modules/.vite` first (a cache warmed under
+`stock` can mask the dual failure). Vite `server.watch.usePolling` is enabled so
+automated probes see file changes on Windows.
 
 ### Results (Windows, 2026-08-28)
 

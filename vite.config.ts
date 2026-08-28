@@ -15,7 +15,12 @@ const mode = process.env.REPRO_MODE || "stock";
  */
 export default defineConfig({
   plugins: [vue({ features: { vapor: true } })],
-  server: { port: 5188, strictPort: true },
+  server: {
+    port: 5188,
+    strictPort: true,
+    // Reliable file events for automated HMR probes (Windows / CI).
+    watch: { usePolling: true, interval: 100 },
+  },
   resolve:
     mode === "dual"
       ? {
