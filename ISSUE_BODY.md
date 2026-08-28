@@ -4,7 +4,7 @@
 
 ### Link to minimal reproduction
 
-https://github.com/REPLACE_ME/vapor-hmr-repro
+https://github.com/bompus/vapor-hmr-repro
 
 ### Steps to reproduce
 
@@ -20,9 +20,11 @@ bun run probe:hmr
 4. Soft HMR **fails** under a custom `vue` alias that re-exports raw `@vue/runtime-vapor` while `main` still imports `createVaporApp` from bare `@vue/runtime-vapor` (Vite prebundle):
 
 ```bash
-REPRO_MODE=dual bun run probe:hmr
+bun run probe:hmr:dual
 # expect softHmrUpdated: false (mount still succeeds; label stuck at hmr-marker-v1)
 ```
+
+Each probe clears `node_modules/.vite` first — a warm cache from `stock` can mask the dual failure.
 
 Manual: `REPRO_MODE=dual bunx vite --port 5188`, open the app, edit `src/App.vue` `hmr-marker-v1` → `v2`, observe the heading not updating without a full reload.
 

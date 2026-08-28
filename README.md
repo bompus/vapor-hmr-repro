@@ -12,16 +12,18 @@ Minimal Vite + Vue **Vapor** repro for soft HMR behavior.
 
 ```bash
 bun install
-bun run probe:hmr                 # REPRO_MODE=stock (default) → soft HMR updates DOM
-REPRO_MODE=dual bun run probe:hmr # custom `vue` alias → soft HMR does not update
+bun run probe:hmr          # stock → soft HMR updates DOM
+bun run probe:hmr:dual     # custom `vue` alias → soft HMR does not update
 ```
+
+Each probe clears `node_modules/.vite` first (a warm cache from `stock` can mask the dual failure).
 
 ### Results (Windows, 2026-08-28)
 
 | Mode | Mount | Soft HMR updates `hmr-marker-v*` | Notes |
 |------|-------|----------------------------------|-------|
 | `stock` | yes | **yes** | `createVaporApp` from `@vue/runtime-vapor`; SFC helpers from optimized `vue` |
-| `dual` | yes | **no** | `vue` aliased to `vue-entry-shim.js` (raw vapor dist + deep-path core re-exports); main still imports prebundled `@vue/runtime-vapor` |
+| `dual` (cold `.vite`) | yes | **no** | `vue` → `vue-entry-shim.js` (raw vapor + deep-path core); main still uses prebundled `@vue/runtime-vapor` |
 
 ## Why `dual` matters
 

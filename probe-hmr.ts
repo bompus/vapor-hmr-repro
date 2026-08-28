@@ -3,7 +3,7 @@
  * without full reload (and without blanking).
  */
 import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
@@ -12,6 +12,9 @@ const root = dirname(fileURLToPath(import.meta.url));
 const appVue = join(root, "src/App.vue");
 const url = "http://127.0.0.1:5188/";
 const reproMode = process.argv.includes("--dual") ? "dual" : process.env.REPRO_MODE || "stock";
+
+// Warm dep cache from the other mode can mask dual-graph HMR failures.
+rmSync(join(root, "node_modules/.vite"), { recursive: true, force: true });
 
 const original = readFileSync(appVue, "utf8");
 const vite = spawn("bun", ["x", "vite", "--host", "127.0.0.1", "--port", "5188"], {
