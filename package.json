@@ -1,0 +1,19 @@
+{
+  "name": "vapor-hmr-repro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "probe:hmr": "bun ./probe-hmr.ts",
+    "probe:hmr:dual": "bun ./probe-hmr.ts --dual"
+  },
+  "dependencies": {
+    "vue": "3.6.0-rc.6"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.8",
+    "playwright-core": "1.62.1",
+    "vite": "8.2.2"
+  }
+}
