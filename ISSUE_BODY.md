@@ -8,60 +8,66 @@ https://github.com/bompus/vapor-hmr-repro
 
 ### Steps to reproduce
 
-1. Clone the reproduction repository.
-2. `bun install` (or `npm i` / `pnpm i`).
-3. Soft HMR **works** (control):
+1. Clone https://github.com/bompus/vapor-hmr-repro and install (`bun install` / `npm i` / `pnpm i`).
+2. Soft HMR **works** (control):
 
 ```bash
 bun run probe:hmr
 # expect softHmrUpdated: true
 ```
 
-4. Soft HMR **fails** under a custom `vue` alias that re-exports raw `@vue/runtime-vapor` while `main` still imports `createVaporApp` from bare `@vue/runtime-vapor` (Vite prebundle):
+3. Soft HMR **fails** when `vue` is aliased to a shim that re-exports raw `@vue/runtime-vapor` while `main` still imports `createVaporApp` from bare `@vue/runtime-vapor` (Vite prebundle):
 
 ```bash
 bun run probe:hmr:dual
 # expect softHmrUpdated: false (mount still succeeds; label stuck at hmr-marker-v1)
 ```
 
-Each probe clears `node_modules/.vite` first — a warm cache from `stock` can mask the dual failure.
+`probe:hmr:dual` clears `node_modules/.vite` first — a cache warmed under `stock` can mask the dual failure.
 
-Manual: `REPRO_MODE=dual bunx vite --port 5188`, open the app, edit `src/App.vue` `hmr-marker-v1` → `v2`, observe the heading not updating without a full reload.
+Manual: `REPRO_MODE=dual bunx vite --port 5188`, open the app, edit `src/App.vue` (`hmr-marker-v1` → `v2`), observe the heading not updating without a full reload.
 
 ### What is expected?
 
-Either:
-
-1. Soft HMR continues to work when apps must alias / shim `vue` (Chrome extensions, test runners, etc.), **or**
-2. A single canonical import path so `createVaporApp` and SFC vapor helpers (`applyTextModel`, …) always share one module graph — with a clear warning if they do not.
-
-Today SFCs resolve vapor helpers via `vue` (see Vite-transformed imports), but `createVaporApp` is not on `vue`'s runtime ESM entry and must come from `@vue/runtime-vapor`. That split is easy to desync under aliases.
+After editing the vapor SFC, soft HMR updates the DOM marker the same way it does in the stock (no-alias) control — without a full page reload.
 
 ### What is actually happening?
 
-- **stock** (`REPRO_MODE=stock`): soft HMR updates the DOM marker.
-- **dual** (`REPRO_MODE=dual`): app mounts, but soft HMR does **not** update the marker (probe: `softHmrUpdated: false`).
+- **stock** (`bun run probe:hmr`): soft HMR updates the marker (`softHmrUpdated: true`).
+- **dual** (`bun run probe:hmr:dual`): app mounts, but soft HMR does **not** update the marker (`softHmrUpdated: false`).
 
-In a larger Chrome MV3 + WXT setup with a similar dual graph we also observed:
+Transformed imports under dual: SFC helpers come from the aliased `vue` shim (raw vapor dist); `createVaporApp` comes from Vite’s prebundled `@vue/runtime-vapor`.
+
+In a larger app with a similar dual graph we also hit:
 
 `TypeError: Cannot read properties of null (reading 'isMounted')` at `ensureMounted` → `applyTextModel` (stack mixing `.vite/deps/@vue_runtime-vapor.js` with raw `runtime-vapor.esm-bundler.js`).
 
 ### System Info
 
 ```shell
-Vue: 3.6.0-rc.6
-Vite: 8.2.2
-@vitejs/plugin-vue: 6.0.8 (features.vapor: true)
-OS: Windows 10
+System:
+  OS: Windows 11 10.0.26200
+  CPU: (32) x64 AMD Ryzen 9 9950X3D 16-Core Processor
+  Memory: 70.52 GB / 127.38 GB
+Binaries:
+  Node: 26.7.0
+  npm: 11.19.0
+  bun: 1.4.0
+Browsers:
+  Edge: Chromium (151.0.4129.107)
+npmPackages:
+  vue: 3.6.0-rc.6
+  vite: 8.2.2
+  @vitejs/plugin-vue: 6.0.8 (features.vapor: true)
 ```
 
 ### Any additional comments?
 
-This is **not** a request to merge any particular project shim. Goal is DX for Vapor adoption: one graph for bootstrap + SFC helpers + HMR.
+Filing as a vapor + Vite graph / HMR footgun: SFCs resolve vapor helpers via `vue`, but `createVaporApp` is not on `vue`’s runtime ESM entry and typically comes from `@vue/runtime-vapor`, so aliases easily desync the two.
 
-Happy to adjust the repro (e.g. StackBlitz) or move this to `vitejs/vite-plugin-vue` if maintainers prefer.
+Possible directions (not prescribing a fix): export `createVaporApp` from the same `vue` entry SFCs use; have `@vitejs/plugin-vue` import vapor helpers from `@vue/runtime-vapor` consistently; or document / warn on mismatched graphs. Happy to move this to `vitejs/vite-plugin-vue` if that’s a better home.
 
 Related:
 
-- https://github.com/vuejs/core/issues/14416 (export runtime-vapor / packaging)
-- https://github.com/vuejs/core/issues/13687 (Vapor roadmap / ecosystem)
+- https://github.com/vuejs/core/issues/14416
+- https://github.com/vuejs/core/issues/13687
