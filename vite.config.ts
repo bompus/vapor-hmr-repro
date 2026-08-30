@@ -12,8 +12,8 @@ const mode = process.env.REPRO_MODE || "stock";
  * - dual: alias only `vue` → shim that re-exports raw vapor dist while main
  *   still imports createVaporApp from bare `@vue/runtime-vapor` (Vite prebundle).
  *   Two runtimes → soft HMR no-op (unsupported; see vuejs/core#15369)
- * - pinned: alias `vue` → package `vue.runtime.esm-bundler.js` (already re-exports
- *   vapor) + exclude Vue pkgs from optimizeDeps — single graph, soft HMR works
+ * - pinned: alias `vue` → package subpath `vue/dist/vue.runtime.esm-bundler.js`
+ *   (already re-exports vapor) + optimizeDeps.exclude — single graph, soft HMR works
  */
 export default defineConfig({
   plugins: [vue({ features: { vapor: true } })],
@@ -33,7 +33,9 @@ export default defineConfig({
       : mode === "pinned"
         ? {
             alias: {
-              vue: resolve(root, "node_modules/vue/dist/vue.runtime.esm-bundler.js"),
+              // Package subpath — same pattern as a real app pin; avoid absolute
+              // node_modules/... paths (clearer, relocatable).
+              vue: "vue/dist/vue.runtime.esm-bundler.js",
             },
           }
         : undefined,

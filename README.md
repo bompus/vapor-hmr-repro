@@ -44,7 +44,7 @@ From [edison1105 on #15369](https://github.com/vuejs/core/issues/15369#issuecomm
 
 If you must alias `vue` (e.g. Vitest hits the `node` export with no vapor):
 
-1. Point `vue` at `vue/dist/vue.runtime.esm-bundler.js` (package bundler build), **not** a homemade `export * from '@vue/runtime-vapor'` shim.
+1. Alias with the **package subpath** `vue/dist/vue.runtime.esm-bundler.js` (not an absolute `node_modules/...` path, and not a homemade `export * from '@vue/runtime-vapor'` shim).
 2. Keep `vue`, `@vue/runtime-core`, `@vue/runtime-dom`, `@vue/runtime-vapor` on the **same** module graph.
 3. Do **not** mix raw `node_modules/.../dist/*.js` with Vite-prebundled `.vite/deps` copies — use `optimizeDeps.exclude` (and/or consistent aliases) so only one copy loads.
 
