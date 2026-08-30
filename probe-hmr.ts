@@ -3,8 +3,9 @@
  * App.vue, assert DOM updates without full reload / blanking.
  *
  * Usage:
- *   bun ./probe-hmr.ts           # stock
- *   bun ./probe-hmr.ts --dual    # custom vue alias
+ *   bun ./probe-hmr.ts            # stock
+ *   bun ./probe-hmr.ts --dual     # unsupported dual graph
+ *   bun ./probe-hmr.ts --pinned   # correct bundler-entry pin
  */
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
@@ -15,10 +16,14 @@ import { chromium } from "playwright-core";
 const root = dirname(fileURLToPath(import.meta.url));
 const appVue = join(root, "src/App.vue");
 const url = "http://127.0.0.1:5188/";
-const reproMode = process.argv.includes("--dual") ? "dual" : process.env.REPRO_MODE || "stock";
+const reproMode = process.argv.includes("--dual")
+  ? "dual"
+  : process.argv.includes("--pinned")
+    ? "pinned"
+    : process.env.REPRO_MODE || "stock";
 
-// Only dual clears dep cache: a stock-warmed `.vite` can mask dual-graph HMR failure.
-if (reproMode === "dual") {
+// Clear dep cache when graph differs from stock (warmed stock cache can mask results).
+if (reproMode === "dual" || reproMode === "pinned") {
   rmSync(join(root, "node_modules/.vite"), { recursive: true, force: true });
 }
 

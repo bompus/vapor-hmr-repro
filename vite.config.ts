@@ -9,9 +9,11 @@ const mode = process.env.REPRO_MODE || "stock";
 /**
  * REPRO_MODE:
  * - stock: no aliases — soft HMR works
- * - dual: alias only `vue` → shim that mixes package DOM + deep-path core +
- *   raw vapor, while main imports createVaporApp from bare `@vue/runtime-vapor`
- *   (prebundled against package `@vue/runtime-core`). Two `currentInstance`s.
+ * - dual: alias only `vue` → shim that re-exports raw vapor dist while main
+ *   still imports createVaporApp from bare `@vue/runtime-vapor` (Vite prebundle).
+ *   Two runtimes → soft HMR no-op (unsupported; see vuejs/core#15369)
+ * - pinned: alias `vue` → package `vue.runtime.esm-bundler.js` (already re-exports
+ *   vapor) + exclude Vue pkgs from optimizeDeps — single graph, soft HMR works
  */
 export default defineConfig({
   plugins: [vue({ features: { vapor: true } })],
@@ -27,6 +29,25 @@ export default defineConfig({
           alias: {
             vue: resolve(root, "vue-entry-shim.js"),
           },
+        }
+      : mode === "pinned"
+        ? {
+            alias: {
+              vue: resolve(root, "node_modules/vue/dist/vue.runtime.esm-bundler.js"),
+            },
+          }
+        : undefined,
+  optimizeDeps:
+    mode === "pinned"
+      ? {
+          exclude: [
+            "vue",
+            "@vue/runtime-dom",
+            "@vue/runtime-core",
+            "@vue/runtime-vapor",
+            "@vue/reactivity",
+            "@vue/shared",
+          ],
         }
       : undefined,
 });

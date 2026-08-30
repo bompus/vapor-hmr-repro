@@ -1,3 +1,5 @@
+> **Resolution (2026-08-29):** [vuejs/core#15369](https://github.com/vuejs/core/issues/15369) closed as not planned — dual is an unsupported duplicate-runtime graph. Soft HMR works under stock and under pinned (ue → ue.runtime.esm-bundler.js + optimizeDeps.exclude). See README.
+
 ### Vue version
 
 3.6.0-rc.6

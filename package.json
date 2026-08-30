@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "probe:hmr": "bun ./probe-hmr.ts",
-    "probe:hmr:dual": "bun ./probe-hmr.ts --dual"
+    "probe:hmr:dual": "bun ./probe-hmr.ts --dual",
+    "probe:hmr:pinned": "bun ./probe-hmr.ts --pinned"
   },
   "dependencies": {
     "vue": "3.6.0-rc.6"
