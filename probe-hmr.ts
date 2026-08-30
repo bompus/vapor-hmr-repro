@@ -7,7 +7,7 @@
  *   bun ./probe-hmr.ts --dual     # unsupported dual graph
  *   bun ./probe-hmr.ts --pinned   # correct bundler-entry pin
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,11 +31,33 @@ const original = readFileSync(appVue, "utf8");
 writeFileSync(appVue, original);
 
 const viteLog: string[] = [];
-const vite = spawn("bun", ["x", "vite", "--host", "127.0.0.1", "--port", "5188"], {
-  cwd: root,
-  stdio: ["ignore", "pipe", "pipe"],
-  env: { ...process.env, REPRO_MODE: reproMode },
-});
+// Force Bun runtime (`--bun`) — Vite is compatible; default bunx uses Node shebang.
+const vite = spawn(
+  "bun",
+  ["x", "--bun", "vite", "--host", "127.0.0.1", "--port", "5188"],
+  {
+    cwd: root,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, REPRO_MODE: reproMode },
+  },
+);
+
+function killViteTree() {
+  const pid = vite.pid;
+  if (!pid) {
+    return;
+  }
+  if (process.platform === "win32") {
+    // SIGTERM on the bunx parent often leaves node/bun vite grandchildren listening.
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    return;
+  }
+  try {
+    vite.kill("SIGTERM");
+  } catch {
+    /* ignore */
+  }
+}
 
 function waitForReady(ms = 30000): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -109,7 +131,7 @@ try {
   result.viteLogTail = viteLog.join("").slice(-1500);
 } finally {
   writeFileSync(appVue, original);
-  vite.kill("SIGTERM");
+  killViteTree();
 }
 
 console.log(JSON.stringify(result, null, 2));
